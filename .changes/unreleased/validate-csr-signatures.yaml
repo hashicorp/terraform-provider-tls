@@ -1,0 +1,5 @@
+kind: BUG FIXES
+body: "resource/tls_locally_signed_cert: Verify certificate request signatures before issuing certificates."
+time: 2026-12-03T16:42:09.504844+00:00
+custom:
+  Issue: "838"

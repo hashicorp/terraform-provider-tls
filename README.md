@@ -127,6 +127,11 @@ Use `algorithm = "MLDSA44"` in `tls_private_key` to generate an ML-DSA-44 signin
 by the [Go standard library](https://pkg.go.dev/crypto/mldsa).
 The managed and ephemeral private-key resources produce PKCS#8 PEM keys and PKIX PEM public keys.
 OpenSSH keys and SSH fingerprints are empty for ML-DSA.
+Imported ML-DSA private keys must use the seed-only PKCS#8 representation supported by Go.
+Go rejects expanded-key and combined seed/expanded-key encodings.
+When converting an OpenSSL key, select `-provparam ml-dsa.output_formats=seed-only`.
+ML-DSA certificate key usages are limited to `digital_signature`, `content_commitment`,
+`cert_signing`, and `crl_signing`, plus appropriate extended usages such as `server_auth`.
 
 ML-DSA keys work with `tls_self_signed_cert`, `tls_cert_request`, `tls_locally_signed_cert`,
 and `tls_public_key`. For a fully ML-DSA certificate chain, use ML-DSA keys for both the CA

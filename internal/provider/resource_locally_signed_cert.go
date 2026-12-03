@@ -123,7 +123,8 @@ func (r *locallySignedCertResource) Schema(_ context.Context, req resource.Schem
 					"and combine flags defined by both " +
 					"[Key Usages](https://datatracker.ietf.org/doc/html/rfc5280#section-4.2.1.3) " +
 					"and [Extended Key Usages](https://datatracker.ietf.org/doc/html/rfc5280#section-4.2.1.12). " +
-					fmt.Sprintf("Accepted values: `%s`.", strings.Join(supportedKeyUsagesStr(), "`, `")),
+					fmt.Sprintf("Accepted values: `%s`.", strings.Join(supportedKeyUsagesStr(), "`, `")) +
+					" ML-DSA subject keys support only digital_signature, content_commitment, cert_signing, and crl_signing key usages, plus extended key usages.",
 			},
 
 			// Optional attributes
@@ -381,6 +382,10 @@ func parseCertificateRequest(pemBytes []byte) (*x509.CertificateRequest, error) 
 	certReq, err := x509.ParseCertificateRequest(block.Bytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse certificate request: %w", err)
+	}
+
+	if err := certReq.CheckSignature(); err != nil {
+		return nil, fmt.Errorf("invalid certificate request signature: %w", err)
 	}
 
 	return certReq, nil

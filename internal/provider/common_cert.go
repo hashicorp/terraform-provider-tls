@@ -158,6 +158,15 @@ func createCertificate(ctx context.Context, template, parent *x509.Certificate, 
 		}
 	}
 
+	// RFC 9881 section 5 restricts ML-DSA subject keys to signature usages.
+	if _, ok := pubKey.(*mldsa.PublicKey); ok {
+		const signatureUsages = x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment | x509.KeyUsageCertSign | x509.KeyUsageCRLSign
+		if template.KeyUsage & ^signatureUsages != 0 {
+			diags.AddError("Invalid ML-DSA key usage", "ML-DSA certificates support only digital_signature, content_commitment, cert_signing, and crl_signing key usages.")
+			return nil, diags
+		}
+	}
+
 	// Set is-CA on the template
 	isCACertificatePath := path.Root("is_ca_certificate")
 	var isCACertificate types.Bool
