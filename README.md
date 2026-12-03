@@ -119,3 +119,37 @@ changie batch 4.1.0 && changie merge
 ## License
 
 [Mozilla Public License v2.0](./LICENSE)
+
+## Post-quantum certificates
+
+Use `algorithm = "MLDSA44"` in `tls_private_key` to generate an ML-DSA-44 signing key.
+`MLDSA65` and `MLDSA87` are also supported. ML-DSA-44 is recommended for most applications
+by the [Go standard library](https://pkg.go.dev/crypto/mldsa).
+The managed and ephemeral private-key resources produce PKCS#8 PEM keys and PKIX PEM public keys.
+OpenSSH keys and SSH fingerprints are empty for ML-DSA.
+
+ML-DSA keys work with `tls_self_signed_cert`, `tls_cert_request`, `tls_locally_signed_cert`,
+and `tls_public_key`. For a fully ML-DSA certificate chain, use ML-DSA keys for both the CA
+and the leaf. Certificate consumers must support ML-DSA X.509 signatures.
+ML-KEM is a key encapsulation algorithm for key exchange, not a certificate signing algorithm.
+Generating these certificates does not configure a server's TLS key exchange or public trust.
+See [Cloudflare's explanation of ML-DSA signatures](https://blog.cloudflare.com/ml-dsa-will-have-to-do/).
+
+Building the provider requires Go 1.27 or later for standard-library ML-DSA and X.509 support.
+
+```hcl
+resource "tls_private_key" "pqc" {
+  algorithm = "MLDSA44"
+}
+
+resource "tls_self_signed_cert" "pqc" {
+  private_key_pem       = tls_private_key.pqc.private_key_pem
+  validity_period_hours = 24
+  allowed_uses          = ["digital_signature", "server_auth"]
+  dns_names             = ["example.test"]
+
+  subject {
+    common_name = "example.test"
+  }
+}
+```

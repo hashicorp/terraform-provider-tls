@@ -141,7 +141,7 @@ func (data *privateKeyEphemeralModel) setPublicKeyAttributes(prvKey crypto.Priva
 
 	data.PublicKeyPem = types.StringValue(string(pem.EncodeToMemory(pubKeyPemBlock)))
 
-	// NOTE: ECDSA keys with elliptic curve P-224 are not supported by `x/crypto/ssh`,
+	// NOTE: ML-DSA and ECDSA keys with elliptic curve P-224 are not supported by `x/crypto/ssh`,
 	// so this will return an error: in that case, we set the below fields to empty strings
 	sshPubKey, err := ssh.NewPublicKey(pubKey)
 	var pubKeySSH, pubKeySSHFingerprintMD5, pubKeySSHFingerprintSHA256 string

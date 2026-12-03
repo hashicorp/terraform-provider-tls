@@ -9,6 +9,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
@@ -81,6 +82,12 @@ func generateSubjectKeyID(pubKey crypto.PublicKey) ([]byte, error) {
 
 	// Marshal public key to bytes or set an error
 	switch pub := pubKey.(type) {
+	case *mldsa.PublicKey:
+		if pub == nil {
+			err = fmt.Errorf("received nil ML-DSA public key")
+		} else {
+			pubKeyBytes = pub.Bytes()
+		}
 	case *rsa.PublicKey:
 		if pub != nil {
 			pubKeyBytes, err = asn1.Marshal(*pub)
