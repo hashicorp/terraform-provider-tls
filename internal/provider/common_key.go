@@ -213,11 +213,10 @@ func setPublicKeyAttributes(ctx context.Context, s *tfsdk.State, prvKey crypto.P
 		return diags
 	}
 
-	// NOTE: ML-DSA and ECDSA keys with elliptic curve P-224 are not supported by `x/crypto/ssh`,
-	// so this will return an error: in that case, we set the below fields to empty strings
+	// Only populate SSH attributes for key types that this provider exports in OpenSSH format.
 	sshPubKey, err := ssh.NewPublicKey(pubKey)
 	var pubKeySSH, pubKeySSHFingerprintMD5, pubKeySSHFingerprintSHA256 string
-	if err == nil {
+	if err == nil && prvKeySupportsOpenSSHMarshalling(prvKey) {
 		sshPubKeyBytes := ssh.MarshalAuthorizedKey(sshPubKey)
 
 		pubKeySSH = string(sshPubKeyBytes)
@@ -279,11 +278,10 @@ func setPublicKeyAttributesEphemeral(ctx context.Context, d *tfsdk.EphemeralResu
 		return diags
 	}
 
-	// NOTE: ML-DSA and ECDSA keys with elliptic curve P-224 are not supported by `x/crypto/ssh`,
-	// so this will return an error: in that case, we set the below fields to empty strings
+	// Only populate SSH attributes for key types that this provider exports in OpenSSH format.
 	sshPubKey, err := ssh.NewPublicKey(pubKey)
 	var pubKeySSH, pubKeySSHFingerprintMD5, pubKeySSHFingerprintSHA256 string
-	if err == nil {
+	if err == nil && prvKeySupportsOpenSSHMarshalling(prvKey) {
 		sshPubKeyBytes := ssh.MarshalAuthorizedKey(sshPubKey)
 
 		pubKeySSH = string(sshPubKeyBytes)
