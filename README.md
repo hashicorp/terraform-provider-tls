@@ -40,7 +40,7 @@ that return all the details about which version are currently available for a pa
 ## Requirements
 
 * [Terraform](https://www.terraform.io/downloads)
-* [Go](https://go.dev/doc/install) (1.27 or later)
+* [Go](https://go.dev/doc/install) (1.27.4 or later)
 * [GNU Make](https://www.gnu.org/software/make/)
 * [golangci-lint](https://golangci-lint.run/usage/install/#local-installation) (optional)
 
@@ -140,7 +140,7 @@ ML-KEM is a key encapsulation algorithm for key exchange, not a certificate sign
 Generating these certificates does not configure a server's TLS key exchange or public trust.
 See [Cloudflare's explanation of ML-DSA signatures](https://blog.cloudflare.com/ml-dsa-will-have-to-do/).
 
-Building the provider requires Go 1.27 or later for standard-library ML-DSA and X.509 support.
+Building the provider requires Go 1.27.4 or later for standard-library ML-DSA and X.509 support, including the subsequent security fixes.
 
 ```hcl
 resource "tls_private_key" "pqc" {
