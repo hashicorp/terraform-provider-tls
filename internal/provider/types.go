@@ -15,6 +15,9 @@ const (
 	RSA     Algorithm = "RSA"
 	ECDSA   Algorithm = "ECDSA"
 	ED25519 Algorithm = "ED25519"
+	MLDSA44 Algorithm = "MLDSA44"
+	MLDSA65 Algorithm = "MLDSA65"
+	MLDSA87 Algorithm = "MLDSA87"
 )
 
 func (a Algorithm) String() string {
@@ -27,6 +30,9 @@ func supportedAlgorithms() []Algorithm {
 		RSA,
 		ECDSA,
 		ED25519,
+		MLDSA44,
+		MLDSA65,
+		MLDSA87,
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -31,6 +32,15 @@ type keyGenerator func(prvKeyConf *privateKeyResourceModel) (crypto.PrivateKey, 
 type keyParser func([]byte) (crypto.PrivateKey, error)
 
 var keyGenerators = map[Algorithm]keyGenerator{
+	MLDSA44: func(_ *privateKeyResourceModel) (crypto.PrivateKey, error) {
+		return mldsa.GenerateKey(mldsa.MLDSA44())
+	},
+	MLDSA65: func(_ *privateKeyResourceModel) (crypto.PrivateKey, error) {
+		return mldsa.GenerateKey(mldsa.MLDSA65())
+	},
+	MLDSA87: func(_ *privateKeyResourceModel) (crypto.PrivateKey, error) {
+		return mldsa.GenerateKey(mldsa.MLDSA87())
+	},
 	RSA: func(prvKeyConf *privateKeyResourceModel) (crypto.PrivateKey, error) {
 		if prvKeyConf.RSABits.IsUnknown() || prvKeyConf.RSABits.IsNull() {
 			return nil, fmt.Errorf("RSA bits curve not provided")
@@ -145,7 +155,17 @@ func privateKeyToPublicKey(prvKey crypto.PrivateKey) (crypto.PublicKey, error) {
 
 // privateKeyToAlgorithm identifies the Algorithm used by a given crypto.PrivateKey.
 func privateKeyToAlgorithm(prvKey crypto.PrivateKey) (Algorithm, error) {
-	switch prvKey.(type) {
+	switch key := prvKey.(type) {
+	case *mldsa.PrivateKey:
+		switch key.PublicKey().Parameters() {
+		case mldsa.MLDSA44():
+			return MLDSA44, nil
+		case mldsa.MLDSA65():
+			return MLDSA65, nil
+		case mldsa.MLDSA87():
+			return MLDSA87, nil
+		}
+		return "", fmt.Errorf("unsupported ML-DSA parameters")
 	case rsa.PrivateKey, *rsa.PrivateKey:
 		return RSA, nil
 	case ecdsa.PrivateKey, *ecdsa.PrivateKey:
@@ -193,11 +213,10 @@ func setPublicKeyAttributes(ctx context.Context, s *tfsdk.State, prvKey crypto.P
 		return diags
 	}
 
-	// NOTE: ECDSA keys with elliptic curve P-224 are not supported by `x/crypto/ssh`,
-	// so this will return an error: in that case, we set the below fields to empty strings
+	// Only populate SSH attributes for key types that this provider exports in OpenSSH format.
 	sshPubKey, err := ssh.NewPublicKey(pubKey)
 	var pubKeySSH, pubKeySSHFingerprintMD5, pubKeySSHFingerprintSHA256 string
-	if err == nil {
+	if err == nil && prvKeySupportsOpenSSHMarshalling(prvKey) {
 		sshPubKeyBytes := ssh.MarshalAuthorizedKey(sshPubKey)
 
 		pubKeySSH = string(sshPubKeyBytes)
@@ -259,11 +278,10 @@ func setPublicKeyAttributesEphemeral(ctx context.Context, d *tfsdk.EphemeralResu
 		return diags
 	}
 
-	// NOTE: ECDSA keys with elliptic curve P-224 are not supported by `x/crypto/ssh`,
-	// so this will return an error: in that case, we set the below fields to empty strings
+	// Only populate SSH attributes for key types that this provider exports in OpenSSH format.
 	sshPubKey, err := ssh.NewPublicKey(pubKey)
 	var pubKeySSH, pubKeySSHFingerprintMD5, pubKeySSHFingerprintSHA256 string
-	if err == nil {
+	if err == nil && prvKeySupportsOpenSSHMarshalling(prvKey) {
 		sshPubKeyBytes := ssh.MarshalAuthorizedKey(sshPubKey)
 
 		pubKeySSH = string(sshPubKeyBytes)
