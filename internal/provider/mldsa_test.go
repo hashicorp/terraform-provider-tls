@@ -8,15 +8,19 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/pem"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -265,6 +269,119 @@ func TestCertificateRequestRejectsTamperedSignatures(t *testing.T) {
 			if _, err := parseCertificateRequest(tampered); err == nil {
 				t.Fatal("accepted tampered CSR signature")
 			}
+		})
+	}
+}
+
+func TestMLDSAIntermediateCAAndTLS(t *testing.T) {
+	for _, rootAlgorithm := range []Algorithm{MLDSA44, RSA} {
+		t.Run(rootAlgorithm.String(), func(t *testing.T) {
+			var rootPEM, intermediatePEM, leafKeyPEM string
+			r.UnitTest(t, r.TestCase{
+				ProtoV5ProviderFactories: protoV5ProviderFactories(),
+				Steps: []r.TestStep{{
+					Config: fmt.Sprintf(`
+resource "tls_private_key" "root" { algorithm = %q }
+resource "tls_private_key" "intermediate" { algorithm = "MLDSA65" }
+resource "tls_private_key" "leaf" { algorithm = "MLDSA87" }
+resource "tls_self_signed_cert" "root" {
+ private_key_pem = tls_private_key.root.private_key_pem
+ is_ca_certificate = true
+ max_path_length = 1
+ validity_period_hours = 24
+ allowed_uses = ["cert_signing", "crl_signing"]
+ subject { common_name = "Root CA" }
+}
+resource "tls_cert_request" "intermediate" {
+ private_key_pem = tls_private_key.intermediate.private_key_pem
+ subject { common_name = "Intermediate CA" }
+}
+resource "tls_locally_signed_cert" "intermediate" {
+ cert_request_pem = tls_cert_request.intermediate.cert_request_pem
+ ca_private_key_pem = tls_private_key.root.private_key_pem
+ ca_cert_pem = tls_self_signed_cert.root.cert_pem
+ is_ca_certificate = true
+ validity_period_hours = 12
+ allowed_uses = ["cert_signing", "crl_signing"]
+}
+resource "tls_cert_request" "leaf" {
+ private_key_pem = tls_private_key.leaf.private_key_pem
+ dns_names = ["example.test"]
+ subject { common_name = "example.test" }
+}
+resource "tls_locally_signed_cert" "leaf" {
+ cert_request_pem = tls_cert_request.leaf.cert_request_pem
+ ca_private_key_pem = tls_private_key.intermediate.private_key_pem
+ ca_cert_pem = tls_locally_signed_cert.intermediate.cert_pem
+ validity_period_hours = 1
+ allowed_uses = ["digital_signature", "server_auth"]
+}
+`, rootAlgorithm),
+					Check: r.ComposeAggregateTestCheckFunc(
+						r.TestCheckResourceAttrWith("tls_self_signed_cert.root", "cert_pem", func(value string) error {
+							rootPEM = value
+							return nil
+						}),
+						r.TestCheckResourceAttrWith("tls_locally_signed_cert.intermediate", "cert_pem", func(value string) error {
+							intermediatePEM = value
+							return nil
+						}),
+						r.TestCheckResourceAttrWith("tls_private_key.leaf", "private_key_pem", func(value string) error {
+							leafKeyPEM = value
+							return nil
+						}),
+						r.TestCheckResourceAttrWith("tls_locally_signed_cert.leaf", "cert_pem", func(value string) error {
+							root, err := parseCertificate([]byte(rootPEM))
+							if err != nil {
+								return err
+							}
+							intermediate, err := parseCertificate([]byte(intermediatePEM))
+							if err != nil {
+								return err
+							}
+							leaf, err := parseCertificate([]byte(value))
+							if err != nil {
+								return err
+							}
+							if !bytes.Equal(intermediate.AuthorityKeyId, root.SubjectKeyId) || !bytes.Equal(leaf.AuthorityKeyId, intermediate.SubjectKeyId) {
+								return fmt.Errorf("incorrect intermediate/leaf key identifiers")
+							}
+							if err := leaf.CheckSignatureFrom(root); err == nil {
+								return fmt.Errorf("leaf signature accepted with incorrect issuing CA")
+							}
+							pair, err := tls.X509KeyPair([]byte(value+intermediatePEM), []byte(leafKeyPEM))
+							if err != nil {
+								return err
+							}
+							roots := x509.NewCertPool()
+							roots.AddCert(root)
+							server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+								w.WriteHeader(http.StatusNoContent)
+							}))
+							server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}}
+							server.StartTLS()
+							defer server.Close()
+							transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "example.test", MinVersion: tls.VersionTLS13}}
+							defer transport.CloseIdleConnections()
+							client := &http.Client{Transport: transport, Timeout: 5 * time.Second}
+							response, err := client.Get(server.URL)
+							if err != nil {
+								return err
+							}
+							if err := response.Body.Close(); err != nil {
+								return err
+							}
+							if response.StatusCode != http.StatusNoContent || response.TLS == nil || response.TLS.Version != tls.VersionTLS13 {
+								return fmt.Errorf("expected successful TLS 1.3 request")
+							}
+							if len(response.TLS.VerifiedChains) != 1 || len(response.TLS.VerifiedChains[0]) != 3 {
+								return fmt.Errorf("expected verified root/intermediate/leaf chain")
+							}
+							return nil
+						}),
+					),
+				}},
+			})
 		})
 	}
 }
