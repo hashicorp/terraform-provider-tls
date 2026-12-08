@@ -1,0 +1,5 @@
+kind: FEATURES
+body: "resource/tls_private_key: Add MLDSA44, MLDSA65, and MLDSA87 signing keys for post-quantum certificates, including ephemeral keys, public-key extraction, CSRs, CA signing, and RFC 9881 key usage validation. Building the provider now requires Go 1.27.4 or later."
+time: 2026-12-03T15:57:13.652669+00:00
+custom:
+  Issue: "838"

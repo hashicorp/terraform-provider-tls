@@ -113,7 +113,8 @@ func (r *selfSignedCertResource) Schema(_ context.Context, req resource.SchemaRe
 					"and combine flags defined by both " +
 					"[Key Usages](https://datatracker.ietf.org/doc/html/rfc5280#section-4.2.1.3) " +
 					"and [Extended Key Usages](https://datatracker.ietf.org/doc/html/rfc5280#section-4.2.1.12). " +
-					fmt.Sprintf("Accepted values: `%s`.", strings.Join(supportedKeyUsagesStr(), "`, `")),
+					fmt.Sprintf("Accepted values: `%s`.", strings.Join(supportedKeyUsagesStr(), "`, `")) +
+					" ML-DSA subject keys support only digital_signature, content_commitment, cert_signing, and crl_signing key usages, plus extended key usages.",
 			},
 
 			// Optional attributes
