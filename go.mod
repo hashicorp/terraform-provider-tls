@@ -1,6 +1,6 @@
 module github.com/hashicorp/terraform-provider-tls
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/elazarl/goproxy v1.9.4
