@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -46,7 +47,9 @@ func (p *privateKeyEphemeralResource) Schema(ctx context.Context, req ephemeral.
 					stringvalidator.OneOf(supportedAlgorithmsStr()...),
 				},
 				Description: "Name of the algorithm to use when generating the private key. " +
-					fmt.Sprintf("Currently-supported values are: `%s`. ", strings.Join(supportedAlgorithmsStr(), "`, `")),
+					fmt.Sprintf("Currently-supported values are: `%s`. ", strings.Join(supportedAlgorithmsStr(), "`, `")) +
+					"MLDSA44, MLDSA65, and MLDSA87 generate post-quantum ML-DSA signing keys. " +
+					"MLDSA44 is recommended for most applications. ML-DSA uses PKCS#8 PEM and does not support OpenSSH formats.",
 			},
 
 			// Optional attributes
@@ -75,7 +78,7 @@ func (p *privateKeyEphemeralResource) Schema(ctx context.Context, req ephemeral.
 			"private_key_openssh": schema.StringAttribute{
 				Computed:            true,
 				Sensitive:           true,
-				MarkdownDescription: "Private key data in [OpenSSH PEM (RFC 4716)](https://datatracker.ietf.org/doc/html/rfc4716) format.",
+				MarkdownDescription: "Private key data in [OpenSSH PEM (RFC 4716)](https://datatracker.ietf.org/doc/html/rfc4716) format. Empty for ML-DSA.",
 			},
 			"private_key_pem_pkcs8": schema.StringAttribute{
 				Computed:            true,
@@ -95,7 +98,7 @@ func (p *privateKeyEphemeralResource) Schema(ctx context.Context, req ephemeral.
 				Computed: true,
 				MarkdownDescription: " The public key data in " +
 					"[\"Authorized Keys\"](https://www.ssh.com/academy/ssh/authorized_keys/openssh#format-of-the-authorized-keys-file) format. " +
-					"This is not populated for `ECDSA` with curve `P224`, as it is [not supported](../../docs#limitations). " +
+					"This is not populated for ML-DSA or `ECDSA` with curve `P224`, as these are not supported by OpenSSH. " +
 					"**NOTE**: the [underlying](https://pkg.go.dev/encoding/pem#Encode) " +
 					"[libraries](https://pkg.go.dev/golang.org/x/crypto/ssh#MarshalAuthorizedKey) that generate this " +
 					"value append a `\\n` at the end of the PEM. " +
@@ -185,7 +188,7 @@ func (p *privateKeyEphemeralResource) Open(ctx context.Context, req ephemeral.Op
 			Type:  PreamblePrivateKeyEC.String(),
 			Bytes: keyBytes,
 		}
-	case ed25519.PrivateKey:
+	case ed25519.PrivateKey, *mldsa.PrivateKey:
 		prvKeyBytes, err := x509.MarshalPKCS8PrivateKey(k)
 		if err != nil {
 			res.Diagnostics.AddError("Unable to encode key to PEM", err.Error())

@@ -60,7 +60,7 @@ func (d *publicKeyDataSource) Schema(ctx context.Context, req datasource.SchemaR
 				Description: "The private key (in  [OpenSSH PEM (RFC 4716)](https://datatracker.ietf.org/doc/html/rfc4716) format) " +
 					"to extract the public key from. " +
 					"This is _mutually exclusive_ with `private_key_pem`. " +
-					fmt.Sprintf("Currently-supported algorithms for keys are: `%s`. ", strings.Join(supportedAlgorithmsStr(), "`, `")),
+					"Currently-supported algorithms for keys are: `RSA`, `ECDSA`, `ED25519`. ",
 			},
 
 			// Computed attributes
@@ -82,7 +82,7 @@ func (d *publicKeyDataSource) Schema(ctx context.Context, req datasource.SchemaR
 				Computed: true,
 				Description: "The public key, in  [OpenSSH PEM (RFC 4716)](https://datatracker.ietf.org/doc/html/rfc4716) format. " +
 					"This is also known as ['Authorized Keys'](https://www.ssh.com/academy/ssh/authorized_keys/openssh#format-of-the-authorized-keys-file) format. " +
-					"This is not populated for `ECDSA` with curve `P224`, as it is [not supported](../../docs#limitations). " +
+					"This is not populated for ML-DSA or `ECDSA` with curve `P224`, as these are not supported by OpenSSH. " +
 					"**NOTE**: the [underlying](https://pkg.go.dev/encoding/pem#Encode) " +
 					"[libraries](https://pkg.go.dev/golang.org/x/crypto/ssh#MarshalAuthorizedKey) that generate this " +
 					"value append a `\\n` at the end of the PEM. " +

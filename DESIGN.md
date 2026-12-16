@@ -29,6 +29,9 @@ the development of this provider. Some are in place, others are ongoing processe
   * [`ECDSA`](https://en.wikipedia.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm)
     with curves `P224`, `P256`, `P384` and `P521`
   * [`ED25519`](https://ed25519.cr.yp.to/)
+  * [ML-DSA (FIPS 204)](https://pkg.go.dev/crypto/mldsa) with parameter sets
+    `MLDSA44`, `MLDSA65` and `MLDSA87`, for post-quantum signing keys and X.509 certificates.
+    These keys use PKCS#8 PEM and PKIX public-key encoding. OpenSSH key encoding is unsupported.
 * For implementation of cryptographic primitives we will stick with Golang [crypto](https://pkg.go.dev/crypto)
   and [x/crypto](https://pkg.go.dev/golang.org/x/crypto)
   * Cryptography is a non-trivial subject, and not all provider maintainers can also be domain experts

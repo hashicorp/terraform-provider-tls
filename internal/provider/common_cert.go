@@ -9,6 +9,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
@@ -81,6 +82,12 @@ func generateSubjectKeyID(pubKey crypto.PublicKey) ([]byte, error) {
 
 	// Marshal public key to bytes or set an error
 	switch pub := pubKey.(type) {
+	case *mldsa.PublicKey:
+		if pub == nil {
+			err = fmt.Errorf("received nil ML-DSA public key")
+		} else {
+			pubKeyBytes = pub.Bytes()
+		}
 	case *rsa.PublicKey:
 		if pub != nil {
 			pubKeyBytes, err = asn1.Marshal(*pub)
@@ -148,6 +155,15 @@ func createCertificate(ctx context.Context, template, parent *x509.Certificate, 
 			if usage, ok := extendedKeyUsages[keyUse.(types.String).ValueString()]; ok {
 				template.ExtKeyUsage = append(template.ExtKeyUsage, usage)
 			}
+		}
+	}
+
+	// RFC 9881 section 5 restricts ML-DSA subject keys to signature usages.
+	if _, ok := pubKey.(*mldsa.PublicKey); ok {
+		const signatureUsages = x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment | x509.KeyUsageCertSign | x509.KeyUsageCRLSign
+		if template.KeyUsage & ^signatureUsages != 0 {
+			diags.AddError("Invalid ML-DSA key usage", "ML-DSA certificates support only digital_signature, content_commitment, cert_signing, and crl_signing key usages.")
+			return nil, diags
 		}
 	}
 
